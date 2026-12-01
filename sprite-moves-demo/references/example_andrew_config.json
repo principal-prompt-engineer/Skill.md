@@ -1,0 +1,334 @@
+{
+ "title": "Super Andrew · Moves and Controls",
+ "subtitle": "Every animation, the buttons that trigger it and what it does. Press keys on your keyboard and the matching moves light up.",
+ "footer": "Also: R restart · P pause · M mute · [ and ] switch versions. Touch buttons: ◀ ▶ move, ⤒ jump, ⤓ crouch / ground pound, ⚡ run, 👊 punch, 💨 dash.",
+ "bg": "sky",
+ "groups": [
+  {
+   "title": "Movement",
+   "cards": [
+    {
+     "title": "Idle",
+     "anim": "idle",
+     "keys": "No keys",
+     "desc": "Standing still. He breathes and blinks.",
+     "rule": {
+      "none": true
+     }
+    },
+    {
+     "title": "Walk",
+     "anim": "walk",
+     "keys": [
+      "← →",
+      "A D"
+     ],
+     "desc": "Steady walk, 190 px/s.",
+     "rule": {
+      "all": [
+       [
+        "ArrowLeft",
+        "KeyA",
+        "ArrowRight",
+        "KeyD"
+       ]
+      ],
+      "not": [
+       [
+        "ShiftLeft",
+        "ShiftRight"
+       ],
+       [
+        "ArrowDown",
+        "KeyS"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Run",
+     "anim": "run",
+     "keys": [
+      "Shift",
+      "+ ← →"
+     ],
+     "desc": "Hold Shift for a sprint, 330 px/s.",
+     "rule": {
+      "all": [
+       [
+        "ArrowLeft",
+        "KeyA",
+        "ArrowRight",
+        "KeyD"
+       ],
+       [
+        "ShiftLeft",
+        "ShiftRight"
+       ]
+      ],
+      "not": [
+       [
+        "ArrowDown",
+        "KeyS"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Crouch",
+     "anim": "crouch",
+     "keys": [
+      "S",
+      "↓"
+     ],
+     "desc": "Duck down. A smaller hitbox.",
+     "rule": {
+      "all": [
+       [
+        "ArrowDown",
+        "KeyS"
+       ]
+      ],
+      "not": [
+       [
+        "ArrowLeft",
+        "KeyA",
+        "ArrowRight",
+        "KeyD"
+       ],
+       [
+        "Space",
+        "KeyW",
+        "ArrowUp"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Crouch walk",
+     "anim": "crouch_walk",
+     "keys": [
+      "S",
+      "+ ← →"
+     ],
+     "desc": "Sneak along at 90 px/s.",
+     "rule": {
+      "all": [
+       [
+        "ArrowDown",
+        "KeyS"
+       ],
+       [
+        "ArrowLeft",
+        "KeyA",
+        "ArrowRight",
+        "KeyD"
+       ]
+      ],
+      "not": [
+       [
+        "ShiftLeft",
+        "ShiftRight"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Slide",
+     "anim": "slide",
+     "keys": [
+      "↓",
+      "while running"
+     ],
+     "desc": "Press down at full speed to slide.",
+     "rule": {
+      "all": [
+       [
+        "ArrowDown",
+        "KeyS"
+       ],
+       [
+        "ArrowLeft",
+        "KeyA",
+        "ArrowRight",
+        "KeyD"
+       ],
+       [
+        "ShiftLeft",
+        "ShiftRight"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Skid",
+     "anim": "skid",
+     "keys": [
+      "← then →",
+      "at speed"
+     ],
+     "desc": "Plays when you reverse direction at speed.",
+     "rule": {
+      "all": [
+       [
+        "ArrowLeft",
+        "KeyA"
+       ],
+       [
+        "ArrowRight",
+        "KeyD"
+       ]
+      ]
+     },
+     "count": 2
+    }
+   ]
+  },
+  {
+   "title": "In the air",
+   "cards": [
+    {
+     "title": "Jump",
+     "anim": "jump_rise",
+     "keys": [
+      "Space",
+      "W",
+      "↑"
+     ],
+     "desc": "Hold for a higher jump, tap for a short hop.",
+     "rule": {
+      "all": [
+       [
+        "Space",
+        "KeyW",
+        "ArrowUp"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Apex",
+     "anim": "jump_peak",
+     "keys": "Automatic",
+     "desc": "At the top of a jump."
+    },
+    {
+     "title": "Fall",
+     "anim": "fall",
+     "keys": "Automatic",
+     "desc": "Plays when you are dropping.",
+     "count": 2
+    },
+    {
+     "title": "Double jump",
+     "anim": "double_jump",
+     "keys": [
+      "Space",
+      "again in the air"
+     ],
+     "desc": "One extra flip jump per airtime.",
+     "rule": {
+      "double": [
+       "Space",
+       "KeyW",
+       "ArrowUp"
+      ],
+      "window": 600,
+      "hold": 500
+     }
+    },
+    {
+     "title": "Land",
+     "anim": "land",
+     "keys": "Automatic",
+     "desc": "A short squash after a hard landing."
+    }
+   ]
+  },
+  {
+   "title": "Actions",
+   "cards": [
+    {
+     "title": "Punch",
+     "anim": "punch",
+     "keys": [
+      "J",
+      "Z"
+     ],
+     "desc": "Hits a slime in front of you.",
+     "rule": {
+      "all": [
+       [
+        "KeyJ",
+        "KeyZ"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Dash",
+     "anim": "dash",
+     "keys": [
+      "K",
+      "X"
+     ],
+     "desc": "A fast burst forward.",
+     "rule": {
+      "all": [
+       [
+        "KeyK",
+        "KeyX"
+       ]
+      ]
+     }
+    },
+    {
+     "title": "Ground pound",
+     "anim": "ground_pound",
+     "keys": [
+      "S / ↓",
+      "in the air"
+     ],
+     "desc": "Spin, dive and slam.",
+     "rule": {
+      "all": [
+       [
+        "ArrowDown",
+        "KeyS"
+       ],
+       [
+        "Space",
+        "KeyW",
+        "ArrowUp"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "title": "Reactions",
+   "cards": [
+    {
+     "title": "Hurt",
+     "anim": "hurt",
+     "keys": "Touch a slime",
+     "desc": "Knockback and brief invincibility."
+    },
+    {
+     "title": "Death",
+     "anim": "death",
+     "keys": "No hearts, or a pit",
+     "desc": "Falls back and stays down.",
+     "once": true
+    },
+    {
+     "title": "Victory",
+     "anim": "victory",
+     "keys": "Reach the red flag",
+     "desc": "A cheer loop."
+    }
+   ]
+  }
+ ]
+}

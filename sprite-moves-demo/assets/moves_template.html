@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#eef3f9;--fg:#1b2330;--card:#fff;--line:#d3dce8;--acc:#2f7de1;--hi:#fff3c4;--hil:#e6b400;--cap:#f3f6fa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141c;--fg:#e8edf5;--card:#18202b;--line:#2b3747;--acc:#6aa8ff;--hi:#4a3d12;--cap:#222c3a}}
+:root[data-theme="dark"]{--bg:#0f141c;--fg:#e8edf5;--card:#18202b;--line:#2b3747;--acc:#6aa8ff;--hi:#4a3d12;--cap:#222c3a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{margin:4px 0 2px;font-size:26px}p.sub{margin:0 0 12px;opacity:.75}
+#bar{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:14px}#bar select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#live{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);min-height:34px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#live b{opacity:.7;font-weight:600}.chip{background:var(--acc);color:#fff;border-radius:999px;padding:3px 12px;font-weight:600}
+h2{margin:22px 0 8px;font-size:17px;opacity:.85}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;transition:background .1s,border-color .1s,transform .1s;cursor:pointer}
+.card.on{background:var(--hi);border-color:var(--hil);transform:translateY(-2px)}
+.card canvas{width:100%;max-width:__MAXW__px;align-self:center;border-radius:10px;__CANVASBG__}
+.card h3{margin:0;font-size:16px}.card p{margin:0;font-size:13px;opacity:.78}
+kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 7px;margin:1px 2px 1px 0;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;background:var(--cap);font:600 13px system-ui}
+.keys{min-height:26px}.note{font-size:12px;opacity:.7}
+</style></head><body><main>
+<h1 id="ttl"></h1><p class="sub" id="sub"></p>
+<div id="bar"><label>Speed <select id="spd"><option value=".25">0.25x</option><option value=".5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select></label><label><input type="checkbox" id="fn"> Show frame numbers</label></div>
+<div id="live"><b>Pressing:</b><span id="pk">nothing yet</span></div>
+<div id="root"></div><p class="sub" id="foot" style="margin-top:20px"></p>
+</main>
+<script>
+const CFG=__CONFIG__;const SH=new Image();SH.src='__SHEET__';
+const CW=CFG.cell[0],CH=CFG.cell[1],PAD=(CFG.sheet&&CFG.sheet.pad)||0,MAR=(CFG.sheet&&CFG.sheet.margin)||0,PIX=!!(CFG.sheet&&CFG.sheet.pixelated);
+const S=new Set(),cards=[];let speed=1,showN=false;
+document.getElementById('ttl').textContent=CFG.title||'Sprite demo';document.getElementById('sub').textContent=CFG.subtitle||'';document.getElementById('foot').textContent=CFG.footer||'';
+const anyOf=g=>g.some(k=>S.has(k));
+function test(o){const r=o.rule;if(!r)return false;if(r.double)return performance.now()<o.until;if(r.none)return S.size==0;
+ return (r.all||[]).length>0&&(r.all||[]).every(anyOf)&&!(r.not||[]).some(anyOf)}
+const LBL={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space',ShiftLeft:'Shift',ShiftRight:'Shift',ControlLeft:'Ctrl',ControlRight:'Ctrl',AltLeft:'Alt',AltRight:'Alt',Enter:'Enter',Escape:'Esc',Tab:'Tab'};
+const lbl=c=>LBL[c]||c.replace(/^Key/,'').replace(/^Digit/,'');
+const esc=s=>String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+const root=document.getElementById('root');
+(CFG.groups||[]).forEach(gr=>{const sec=document.createElement('section');sec.innerHTML='<h2>'+esc(gr.title)+'</h2><div class="grid"></div>';const grid=sec.querySelector('.grid');
+ (gr.cards||[]).forEach(c=>{const A=(CFG.animations||{})[c.anim]||{};const row=c.row!=null?c.row:A.row,from=c.from||0,count=c.count!=null?c.count:(c.frames!=null?c.frames:(A.frames||1)-from);
+  const o={title:c.title||c.anim,row,from,count,fps:c.fps!=null?c.fps:(A.fps||8),once:c.once!=null?c.once:(A.loop===false),rule:c.rule,until:0,t0:0};
+  const el=document.createElement('div');el.className='card';const ks=Array.isArray(c.keys)?c.keys.map(x=>'<kbd>'+esc(x)+'</kbd>').join(''):(c.keys?'<span class="note">'+esc(c.keys)+'</span>':'');
+  el.innerHTML='<canvas width="'+CW+'" height="'+CH+'"></canvas><h3>'+esc(o.title)+'</h3><div class="keys">'+ks+'</div><p>'+esc(c.desc||'')+'</p>'+(c.note?'<div class="note">'+esc(c.note)+'</div>':'');
+  o.el=el;o.cv=el.querySelector('canvas');el.addEventListener('click',()=>{o.t0=performance.now()/1000});grid.appendChild(el);cards.push(o)});root.appendChild(sec)});
+function sync(){const act=cards.filter(test).map(o=>o.title);cards.forEach(o=>o.el.classList.toggle('on',act.includes(o.title)));
+ document.getElementById('pk').innerHTML=S.size?[...S].map(k=>'<kbd>'+esc(lbl(k))+'</kbd>').join('')+act.map(a=>'<span class="chip">'+esc(a)+'</span>').join(' '):'nothing yet'}
+addEventListener('keydown',e=>{if(/Arrow|Space/.test(e.code))e.preventDefault();
+ if(!e.repeat){const now=performance.now();cards.forEach(o=>{const r=o.rule;if(r&&r.double&&r.double.includes(e.code)){if(o.last&&now-o.last<(r.window||600))o.until=now+(r.hold||500);o.last=now}})}
+ S.add(e.code);sync();setTimeout(sync,520)});
+addEventListener('keyup',e=>{S.delete(e.code);sync()});addEventListener('blur',()=>{S.clear();sync()});
+document.getElementById('spd').onchange=e=>speed=+e.target.value;document.getElementById('fn').onchange=e=>showN=e.target.checked;
+function loop(ts){const t=ts/1000;cards.forEach(o=>{const g=o.cv.getContext('2d');g.clearRect(0,0,CW,CH);if(PIX)g.imageSmoothingEnabled=false;
+  const adv=Math.floor((t-o.t0)*o.fps*speed),f=o.once?Math.min(o.count-1,adv):adv%o.count;
+  g.drawImage(SH,MAR+(o.from+f)*(CW+PAD),MAR+o.row*(CH+PAD),CW,CH,0,0,CW,CH);
+  if(showN){g.fillStyle='rgba(0,0,0,.65)';g.fillRect(4,CH-22,70,18);g.fillStyle='#fff';g.font='12px system-ui';g.fillText('frame '+(o.from+f)+' / '+(o.count),8,CH-9)}});requestAnimationFrame(loop)}
+SH.onload=()=>requestAnimationFrame(loop);
+</script></body></html>
