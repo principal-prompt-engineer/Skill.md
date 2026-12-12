@@ -57,6 +57,14 @@ Every Feature Lab implementation must provide these capabilities out of the box:
    - Update the badge immediately on every individual toggle, bulk action, Reset All, and state restore from `localStorage`.
    - Visually distinguish states: a neutral/accent style when all are ON, and a warning style when any feature is OFF, so the user notices they are not viewing the full build.
 
+7. **Graduation Lifecycle**:
+   - The Feature Lab is a temporary staging area, not a permanent registry. Once the user approves a feature (typically marked `Accept`, and listed under `Accepted Features` in the copied report), it **graduates**: remove its entry from `FEATURE_LAB_MANIFEST`, delete its `onToggle` wiring, and make its behavior permanent and unconditional in the core build.
+   - Only graduate features the user has explicitly approved. Features that are `pending` or flagged `Flag / Fix` stay in the manifest and remain toggleable.
+   - Graduating a feature must not change how the app looks or behaves when the feature was ON. Never graduate a feature that is currently toggled OFF without confirming with the user, since that would silently change the baseline.
+   - Clean up after graduation: drop the feature's stale entry from `localStorage` (and ignore or prune unknown ids when restoring saved state), so removed ids never resurface or break the badge count. The `N / M ON` badge and bulk buttons update automatically because `M` is derived from the manifest.
+   - When the next version ships, its manifest contains only the features added since the previous version plus any still-unverified ones carried over. Bump `FEATURE_LAB_VERSION` so the new version starts with a fresh storage key.
+   - If the manifest becomes empty, remove the floating pill and panel entirely rather than showing an empty lab.
+
 ## Implementation Blueprint
 
 ### 1. Feature Registry Pattern
@@ -118,3 +126,59 @@ document.querySelector('[data-lab-all-off]').addEventListener('click', () => set
 ```
 
 Call `updateStatusBadge()` from the render function so every toggle, bulk action, Reset All, and `localStorage` restore keeps it in sync.
+
+### 3. Graduation Lifecycle
+
+Graduation is a code edit, not a runtime action. Before and after:
+
+```javascript
+// BEFORE (v9): feature lives in the lab, gated by its toggle
+const featureManifest = [
+  {
+    id: 'volumetric-clouds',
+    title: 'Volumetric Clouds',
+    version: 'v9',
+    description: 'Raymarched cloud layer above the terrain.',
+    enabled: true,
+    status: 'accepted',   // approved by the user
+    note: '',
+    onToggle: (on) => { cloudGroup.visible = on; }
+  },
+  { id: 'rescued-helicopter-model', /* ... still 'pending' ... */ }
+];
+
+// AFTER (v10): clouds are permanent core behavior; the lab keeps only unverified features
+scene.add(cloudGroup);   // unconditional, no toggle, no manifest entry
+const featureManifest = [
+  { id: 'rescued-helicopter-model', /* ... */ }
+];
+```
+
+On restore, ignore saved state for ids that no longer exist so graduated features cannot reappear or skew the badge:
+
+```javascript
+function restoreFeatureLabState() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch {}
+
+  const knownIds = new Set(featureManifest.map(f => f.id));
+  Object.keys(saved).forEach(id => { if (!knownIds.has(id)) delete saved[id]; }); // prune graduated ids
+
+  featureManifest.forEach(f => {
+    const s = saved[f.id];
+    if (!s) return;
+    f.status = s.status ?? f.status;
+    f.note = s.note ?? f.note;
+    setFeatureEnabled(f, s.enabled ?? true);
+  });
+
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch {}
+  renderFeatureLab();   // also refreshes the badge
+}
+
+// Hide the lab entirely once everything has graduated
+if (featureManifest.length === 0) {
+  document.querySelector('[data-lab-pill]')?.remove();
+  document.querySelector('[data-lab-panel]')?.remove();
+}
+```
