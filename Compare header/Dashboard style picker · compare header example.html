@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard style picker · compare header example</title>
+<meta name="claude:search" content="A tool for comparing design options for a dashboard in three steps: pick a card style, pick a chart style, then see the combined result. Use previous, next or auto-cycle to flip through the options, and copy your picks to paste into a chat. Clean light blue theme.">
+<style>
+/* The host app's theme. The header reads the --ch-* variables, so it matches without any JavaScript options. */
+:root{color-scheme:light;--bg:#eef3f9;--surface:#fff;--line:#cfdbea;--fg:#17263a;--dim:#5d7189;--accent:#2563eb;--on:#fff;
+  --ch-bar:var(--surface);--ch-line:var(--line);--ch-fg:var(--fg);--ch-dim:var(--dim);--ch-accent:var(--accent);--ch-on-accent:var(--on);--ch-head-font:'Trebuchet MS',system-ui,sans-serif}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+main{flex:1;min-height:0;overflow:auto;padding:22px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:900px;margin:0 auto}
+.m{padding:16px;background:var(--surface);border-radius:10px}.m small{color:var(--dim);display:block}.m b{font:700 28px system-ui}
+.card-flat .m{border:1px solid var(--line)}
+.card-raised .m{box-shadow:0 6px 18px rgba(23,38,58,.12)}
+.card-accent .m{border-left:5px solid var(--accent);border-radius:4px 10px 10px 4px;box-shadow:0 1px 3px rgba(23,38,58,.15)}
+.chart{max-width:900px;margin:18px auto 0;background:var(--surface);border-radius:10px;padding:14px}
+.chart svg{width:100%;height:190px;display:block}
+.chart .a{fill:var(--accent);stroke:var(--accent)}
+.chart .ln{fill:none;stroke:var(--accent)}
+</style>
+</head>
+<body>
+<main id="stage"></main>
+<script>
+/* compare-header.js : a themed header for comparing options and walking through stages, no dependencies.
+   const h = CompareHeader.mount({ stage: mainEl, stages: [...], copy: true });
+   The header is inserted before `stage`. Each stage is one step in the walk, and holds the options to compare at that step:
+     { id, name, finish, autoSeconds, options: [{ id, name, from, desc }], show(option, ctx) -> optional cleanup(), extra: { label, run(ctx) } }
+   A stage with no options is a plain final screen: give it desc (text or picks => text) and show(null, ctx).
+   ctx = { stage: mainEl, index, picks: { stageId: optionId }, header }
+   h.go(i)  h.cycle(+1|-1)  h.picks()  h.summary()  h.destroy()
+   Theme: --ch-bar, --ch-line, --ch-fg, --ch-dim, --ch-accent, --ch-on-accent, --ch-font, --ch-head-font (set on :root; anything unset keeps the defaults). */
+(function () {
+  const CSS = `
+.ch{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:var(--ch-bar,#111b25);border-bottom:1px solid var(--ch-line,#243546);color:var(--ch-fg,#e8f1f8);font:13px/1.4 var(--ch-font,system-ui,sans-serif)}
+.ch button{font:inherit;color:var(--ch-fg,#e8f1f8);background:none;border:1px solid var(--ch-line,#243546);border-radius:7px;padding:5px 11px;min-height:30px;cursor:pointer}
+.ch button.primary,.ch button.on{background:var(--ch-accent,#5fd3b3);border-color:var(--ch-accent,#5fd3b3);color:var(--ch-on-accent,#05231c);font-weight:600}
+.ch button:focus-visible{outline:2px solid var(--ch-accent,#5fd3b3);outline-offset:2px}
+.ch nav,.ch-ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ch nav button{border-color:transparent;color:var(--ch-dim,#8ea6ba)}
+.ch nav button[aria-current]{color:var(--ch-fg,#e8f1f8);border-color:var(--ch-accent,#5fd3b3)}
+.ch-info{flex:1 1 230px;min-width:0}
+.ch-info b{font:700 15px var(--ch-head-font,var(--ch-font,system-ui,sans-serif))}
+.ch-info span{color:var(--ch-dim,#8ea6ba);display:block;font-size:12px}
+.ch [hidden]{display:none!important}
+@media(max-width:640px){.ch{gap:6px}.ch-info span{display:none}.ch button{padding:4px 8px}}`;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function mount(o) {
+    if (!document.getElementById('ch-css')) { const s = el('style', null, CSS); s.id = 'ch-css'; document.head.appendChild(s); }
+    const stages = o.stages, pick = stages.map(() => 0), last = stages.length - 1;
+    let step = 0, cleanup = null, auto = false, autoT = 0;
+    const header = el('header', 'ch'), nav = el('nav'), name = el('b'), desc = el('span'), info = el('div', 'ch-info');
+    nav.setAttribute('aria-label', 'Stage'); info.setAttribute('aria-live', 'polite'); info.append(name, desc);
+    const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+    const navBtns = stages.map((s, i) => nav.appendChild(btn((i + 1) + ' ' + s.name, () => go(i))));
+    const prev = btn('◀', () => cycle(-1)), next = btn('▶', () => cycle(1)), autoBtn = btn('Auto-cycle', () => { auto = !auto; autoT = 0; autoBtn.classList.toggle('on', auto); });
+    const extra = btn('', () => { auto = false; autoBtn.classList.remove('on'); stages[step].extra.run(ctx()); });
+    const copy = btn('Copy my picks', async () => { try { await navigator.clipboard.writeText(summary()); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Copy failed'; } setTimeout(() => copy.textContent = 'Copy my picks', 1800); });
+    const finish = btn('', () => go((step + 1) % stages.length), 'primary');
+    prev.setAttribute('aria-label', 'Previous option'); next.setAttribute('aria-label', 'Next option');
+    const ctl = el('div', 'ch-ctl'); ctl.append(prev, next, autoBtn, extra, copy, finish);
+    header.append(nav, info, ctl); o.stage.before(header);
+
+    const picks = () => Object.fromEntries(stages.map((s, i) => [s.id, s.options ? s.options[pick[i]].id : null]).filter(p => p[1]));
+    const ctx = () => ({ stage: o.stage, index: pick[step], picks: picks(), header });
+    const summary = () => stages.filter(s => s.options).map((s, i) => { const p = s.options[pick[stages.indexOf(s)]]; return s.name + ': ' + p.name + ' (' + p.id + ')'; }).join('\n');
+
+    function show() {
+      if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
+      o.stage.replaceChildren();
+      const s = stages[step], opts = s.options, opt = opts ? opts[pick[step]] : null;
+      navBtns.forEach((b, i) => i === step ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+      [prev, next, autoBtn].forEach(b => b.hidden = !opts || opts.length < 2);
+      extra.hidden = !s.extra; if (s.extra) extra.textContent = s.extra.label;
+      copy.hidden = !(o.copy && step === last); finish.textContent = s.finish || (step === last ? 'Start again' : 'Next →');
+      if (opt) { name.textContent = (pick[step] + 1) + ' of ' + opts.length + ' · ' + opt.name; desc.textContent = (opt.from ? 'From ' + opt.from + '. ' : '') + (opt.desc || ''); }
+      else { name.textContent = s.title || s.name; desc.textContent = typeof s.desc === 'function' ? s.desc(picks()) : (s.desc || ''); }
+      cleanup = s.show ? s.show(opt, ctx()) || null : null;
+    }
+    function go(i) { step = i; auto = false; autoT = 0; autoBtn.classList.remove('on'); show(); }
+    function cycle(d) { const n = stages[step].options; if (!n) return; autoT = 0; pick[step] = (pick[step] + d + n.length) % n.length; show(); }
+    const timer = setInterval(() => { if (!auto) return; autoT += 0.25; if (autoT > (stages[step].autoSeconds || 5)) cycle(1); }, 250);
+    const key = e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1); };
+    addEventListener('keydown', key);
+    go(o.start || 0);
+    return { go, cycle, picks, summary, header,
+      destroy() { clearInterval(timer); removeEventListener('keydown', key); if (cleanup) cleanup(); header.remove(); } };
+  }
+  window.CompareHeader = { mount };
+})();
+
+</script>
+<script>
+(() => {
+  const DATA = [12, 19, 14, 24, 21, 30, 27];
+  const cards = style => '<div class="grid card-' + style + '">' + [['Visits', '24.8k'], ['Sign-ups', '1,204'], ['Revenue', '$9.3k']].map(([k, v]) => '<div class="m"><small>' + k + '</small><b>' + v + '</b></div>').join('') + '</div>';
+  const chart = kind => {
+    const W = 700, H = 190, step = W / (DATA.length), y = v => H - 10 - v / 32 * (H - 30), x = i => step * i + step / 2;
+    let g = '';
+    if (kind === 'bars') g = DATA.map((v, i) => '<rect class="a" x="' + (x(i) - 24) + '" y="' + y(v) + '" width="48" height="' + (H - 10 - y(v)) + '" rx="4"/>').join('');
+    else if (kind === 'line') g = '<polyline class="ln" stroke-width="3" points="' + DATA.map((v, i) => x(i) + ',' + y(v)).join(' ') + '"/>' + DATA.map((v, i) => '<circle class="a" cx="' + x(i) + '" cy="' + y(v) + '" r="5"/>').join('');
+    else g = DATA.map((v, i) => '<circle class="a" cx="' + x(i) + '" cy="' + y(v) + '" r="' + (6 + v / 3) + '" opacity=".55"/>').join('');
+    return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + kind + ' chart">' + g + '</svg></div>';
+  };
+  const stage = document.getElementById('stage');
+  CompareHeader.mount({ stage, copy: true, stages: [
+    { id: 'cards', name: 'Card style', finish: 'Finish → Charts', autoSeconds: 3, options: [
+        { id: 'flat', name: 'Flat', from: 'Notion-style', desc: 'Thin border, no shadow. Calm and dense.' },
+        { id: 'raised', name: 'Raised', from: 'Material-style', desc: 'Soft shadow lifts each card off the page.' },
+        { id: 'accent', name: 'Accent edge', from: 'Admin panels', desc: 'A coloured left edge draws the eye to each number.' }],
+      show: o => { stage.innerHTML = cards(o.id); } },
+    { id: 'chart', name: 'Chart style', finish: 'Finish → Result', autoSeconds: 3, options: [
+        { id: 'bars', name: 'Bars', desc: 'Best for comparing values day by day.' },
+        { id: 'line', name: 'Line', desc: 'Best for showing a trend over time.' },
+        { id: 'dots', name: 'Bubbles', desc: 'Size carries the value. Playful, less precise.' }],
+      show: (o, c) => { stage.innerHTML = cards(c.picks.cards) + chart(o.id); } },
+    { id: 'result', name: 'Result', title: 'Your dashboard', desc: p => 'Card style: ' + p.cards + '. Chart style: ' + p.chart + '. Use Copy my picks to paste them into a chat.',
+      show: (o, c) => { stage.innerHTML = cards(c.picks.cards) + chart(c.picks.chart); } }
+  ] });
+})();
+</script>
+</body>
+</html>
