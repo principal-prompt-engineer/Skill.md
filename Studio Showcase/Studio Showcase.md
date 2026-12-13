@@ -31,7 +31,7 @@ Example (host theme in, studio follows): `--sk-accent: var(--accent); --sk-panel
 - The studio fills its `container` (position: relative, with a real height). It adds an absolutely positioned overlay with pointer-events only on its panels.
 - **Left:** model select, animation buttons, the parts list. **Right:** the flag panel (a note box per selected part, a whole-frame note, **Flag this frame**, Show skeleton, Wireframe, Colour all parts, the flagged frames list with Copy as text). **Bottom:** the scrub bar with Play/Pause and the time readout.
 - **View cube** floats over the 3D view with no panel, just left of the right panel (top-left on narrow screens). Faces, edges and corners click to a view; drag to orbit; a small round reset icon sits in its top-right corner. Under the cube is a ring of eight clickable segments (Front, Front Left, Left, Back Left, Back, Back Right, Right, Front Right; letters F L B R). Clicking a segment turns to that side and keeps the tilt; dragging the ring turns left and right only. Faces are named from the model's own point of view (its front faces +Z). No hover text.
-- **Corner button** (bottom right): **⤓ Export**. It opens a small menu: choose Models (none, this, all) and Flags (none, this, all), then **Export zip** or **Send to Claude**.
+- **Corner button** (bottom right): **⤓ Export**. It opens a small menu: choose Models (none, this, all, models with flags) and Flags (none, this, all), then **Export zip** or **Send to Claude**. Models also offers **Models with flags**: it renders only the models that have flagged frames and includes all their flags.
 - Below 720 px wide the canvas takes the top 54% and the panels scroll underneath.
 
 ## API
@@ -706,9 +706,12 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
       catch (e) { msg.textContent = e && e.code === 'declined' ? 'Download cancelled' : 'Export failed: ' + (e.message || e.code); }
       finally { S.busy = false; button.disabled = false; button.textContent = old; if (model) { stage.fit(model); stage.scene.add(model.object); if (skel) skel.line.visible = true; applyDebug(); } resize(); }
     }
-    /* models and flagScope are each 'none' | 'this' | 'all' */
+    /* indexes of the models that have at least one flagged frame */
+    const modelsWithFlags = () => items.map((_, i) => i).filter(i => flags.some(f => f.item === items[i].id));
+    /* models is 'none' | 'this' | 'all' | 'flagged' (only the models that have flags, with their flags); flagScope is 'none' | 'this' | 'all' */
     async function exportZip(models, flagScope, progress, send) {
-      const renders = models === 'all' ? items.map((_, i) => i) : models === 'this' ? [S.i] : [];
+      if (models === 'flagged') flagScope = 'all';
+      const renders = models === 'all' ? items.map((_, i) => i) : models === 'flagged' ? modelsWithFlags() : models === 'this' ? [S.i] : [];
       const flagged = flaggedIds(flagScope), count = flagCount(flagScope);
       if (!renders.length && !count) return 'Nothing to export';
       const union = items.map((_, i) => i).filter(i => renders.includes(i) || flagged.has(items[i].id));
@@ -724,11 +727,11 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
       const notes = Object.fromEntries(Object.entries(FB).filter(([, f]) => f.rating || f.notes || f.tags.length || f.flags.length));
       if (renders.length && Object.keys(notes).length) files.push({ name: 'feedback.json', data: JSON.stringify(notes, null, 1) });
       files.push({ name: 'studio.json', data: JSON.stringify({ studio: style, models, flags: flagScope, flaggedFrames: count, exported: new Date().toISOString(), errors }, null, 1) });
-      const what = [renders.length ? (models === 'all' ? 'all models' : model.item.name) : '', count ? count + ' flagged frame(s), listed in flags.md' : ''].filter(Boolean).join(' and ');
+      const what = [renders.length ? (models === 'all' ? 'all models' : models === 'flagged' ? 'models with flags' : model.item.name) : '', count ? count + ' flagged frame(s), listed in flags.md' : ''].filter(Boolean).join(' and ');
       files.push({ name: 'README.txt', data: (count ? 'Read flags.md first, then flags/*.png (flagged parts are coloured). parts-map.png and parts.json name every component.\n\n' : '') + readme('Studio export: ' + what + '.') });
       if (send) return sendToClaude(files, progress, { studio: style, models, flags: flagScope, what });
       progress('Zipping…');
-      const base = !renders.length ? 'flags' : models === 'all' ? 'studio-all-models' : slug(model.item.name);
+      const base = !renders.length ? 'flags' : models === 'all' ? 'studio-all-models' : models === 'flagged' ? 'studio-models-with-flags' : slug(model.item.name);
       await save(base + (renders.length && count ? '-with-flags' : '') + '-' + stamp() + '.zip', zip(files));
       const missing = flagScope !== 'none' && !count ? ' (no flags to include)' : '';
       return 'Saved ' + files.length + ' files' + missing;
@@ -744,7 +747,7 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
       if (!open) return;
       msg.textContent = '';
       const go = el('button', { type: 'button', className: 'go', textContent: 'Export zip' }), sendBtn = el('button', { type: 'button', className: 'go', textContent: 'Send to Claude', title: 'Upload the pack straight to Claude, no download needed' });
-      const check = () => go.disabled = sendBtn.disabled = S.busy || (S.wantModels === 'none' && !flagCount(S.wantFlags));
+      const check = () => go.disabled = sendBtn.disabled = S.busy || (S.wantModels === 'none' && !flagCount(S.wantFlags)) || (S.wantModels === 'flagged' && !modelsWithFlags().length);
       const choose = (title, key, options) => el('fieldset', { className: 'sk-choice' }, el('legend', { textContent: title }), ...options.map(([value, text]) => {
         const r = el('input', { type: 'radio', name: 'sk-' + key, value, checked: S[key] === value }); r.onchange = () => { S[key] = value; check(); };
         return el('label', null, r, text);
@@ -753,7 +756,7 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
       go.onclick = () => { openMenu(false); run(fab, p => exportZip(S.wantModels, S.wantFlags, p)); if (S.busy) fab.textContent = 'Exporting…'; };
       sendBtn.onclick = () => { openMenu(false); run(fab, p => exportZip(S.wantModels, S.wantFlags, p, true)); if (S.busy) fab.textContent = 'Sending…'; };
       pop.replaceChildren(el('div', { className: 'sk-pophead' }, el('b', { textContent: 'Export' }), x),
-        choose('Models', 'wantModels', [['none', 'None'], ['this', 'This model'], ['all', 'All']]),
+        choose('Models', 'wantModels', [['none', 'None'], ['this', 'This model'], ['all', 'All'], ['flagged', 'Models with flags (' + modelsWithFlags().length + ')']]),
         choose('Flags', 'wantFlags', [['none', 'None'], ['this', 'This model (' + flagCount('this') + ')'], ['all', 'All (' + flagCount('all') + ')']]),
         el('div', { className: 'sk-row' }, go, sendBtn));
       check();
