@@ -41,7 +41,8 @@ const studio = StudioKit.mount({
   renderer,             // your WebGLRenderer; the studio renders its own stage scene with it
   items,                // [{ id, name, group, spec, tints, build(THREE) -> { object, clips } }]
   theme,                // optional colour overrides, see Theme
-  onExit                // optional, adds an "Exit studio" button
+  onExit,               // optional, adds an "Exit studio" button
+  storageKey            // optional fixed name for saved flags and ratings; the default is unique per page
 });
 studio.frame(dt); studio.resize(); studio.select(i); studio.destroy();
 ```
@@ -58,7 +59,7 @@ const zipBtn = StudioKit.sceneButton({ container, renderer, scene: sceneCfg, onD
 ## Saving and sending
 - **Export zip** and **Scene zip** save through `window.claude.use('downloads')` when it exists, else a normal download link. On a published artifact declare `capabilities: { downloads: true }`.
 - **Send to Claude** uploads every file as an asset and writes one `reviews/latest` db document listing them. It needs `capabilities: { assets: {}, db: {} }` and an editor viewing the page; otherwise it says so in the corner message and does nothing. After sending, the user tells Claude "I sent the review pack" and Claude reads the document and the assets. Scene zip downloads only.
-- Flags and ratings live in `localStorage` under `studio-kit-flags` (try/catch wrapped, so a blocked store only loses persistence).
+- Flags and ratings live in `localStorage` under `<storageKey>:flags` and `<storageKey>:feedback` (try/catch wrapped, so a blocked store only loses persistence). The default key is `studio-kit:` plus the page's origin and path, so apps opened as local files do not share flags. Moving or renaming the HTML file changes the key; pass an explicit `storageKey` if the file will move. Flags saved by older versions are under the single shared key `studio-kit-flags` and do not carry over automatically.
 
 ## Host glue (about forty lines)
 1. A `<script src>` for three r128 (`https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`), then the pasted kit.
@@ -78,8 +79,9 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
 - Theme values are read at mount. A theme change needs a remount.
 - The cube canvas is 132x126 with the camera far enough back to keep the ring and its letters inside at every tilt; if you change the ring size, keep the farthest ring or letter point within about 1.55 of the cube centre for camera distance 5.5. The kit imports nothing and needs only global `THREE`. Do not add `OrbitControls`.
 - Item `build()` must create fresh geometry and materials on every call (the kit calls it once per item and caches the result).
+- Saved flags are keyed by the page's origin and path. Two different apps never share flags, but moving or renaming one app's HTML file orphans its flags under the old key unless `storageKey` is set.
 
-# Source (verbatim from the working studio; paste, do not rewrite)
+# Source (verbatim from the working studio, with the per-page storage key; paste, do not rewrite)
 
 ````js
 /* part-inspector-studio.js : a model and animation studio with a part inspector, a view cube, flagged frames,
@@ -91,9 +93,10 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
           Mark joints with obj.userData.joint = 'name' (skeleton view), tintable materials with material.userData.tint = true,
           and name components with obj.userData.part = 'Left ear' (covers its children).
 
-   const s = StudioKit.mount({ container, renderer, items, onExit, theme });  s.frame(dt); s.resize(); s.destroy();
+   const s = StudioKit.mount({ container, renderer, items, onExit, theme, storageKey });  s.frame(dt); s.resize(); s.destroy();
      theme  optional { panel, button, border, accent, onAccent, text, stageTop, stageBottom, floor, ring } (any CSS colour);
             anything left out is read from the host page's --sk-* custom properties, then from the built-in defaults.
+     storageKey  optional name for saved flags and ratings; defaults to the page's own origin and path, so each app keeps its own.
    On the host app's own scene page (not inside the studio):
    const b = StudioKit.sceneButton({ container, renderer, scene, theme, onDone });  b.destroy();
      scene  a function or object { scene, camera, views:[{name,pos,target}], animate(t), duration, time, name }; adds a corner
@@ -567,16 +570,17 @@ Install three@0.128.0 with npm, serve it to headless Chromium by routing the CDN
   function mount(o) {
     const meta = STYLES[0], style = meta.id;
     injectCss();
+    const NS = o.storageKey || ('studio-kit:' + location.origin + location.pathname);
     const { container, renderer, items } = o;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputEncoding = THREE.sRGBEncoding;
     const T = themeFor(o.container, o.theme), stage = makeStage(T), camera = new THREE.PerspectiveCamera(35, 1, 0.05, 2000);
     const canvas = renderer.domElement, root = el('div', { className: 'sk sk-' + style });
     const inspect = style === 'part-inspector';
     const S = { wantModels: 'this', wantFlags: 'this', i: 0, clip: null, t: 0, speed: 1, play: true, yaw: 35, pitch: 16, zoom: 1, spin: !inspect && style !== 'review-lab' && style !== 'anim-drawer', skel: false, wire: false, look: null, busy: false, width: 0, height: 0, tint: null };
-    const FB = o.feedback || (() => { try { return JSON.parse(localStorage.getItem('studio-kit-feedback')) || {}; } catch (e) { return {}; } })();
-    const keepFB = () => { try { localStorage.setItem('studio-kit-feedback', JSON.stringify(FB)); } catch (e) {} };
-    const flags = (() => { try { return JSON.parse(localStorage.getItem('studio-kit-flags')) || []; } catch (e) { return []; } })();
-    const keepFlags = () => { try { localStorage.setItem('studio-kit-flags', JSON.stringify(flags)); } catch (e) {} };
+    const FB = o.feedback || (() => { try { return JSON.parse(localStorage.getItem(NS + ':feedback')) || {}; } catch (e) { return {}; } })();
+    const keepFB = () => { try { localStorage.setItem(NS + ':feedback', JSON.stringify(FB)); } catch (e) {} };
+    const flags = (() => { try { return JSON.parse(localStorage.getItem(NS + ':flags')) || []; } catch (e) { return []; } })();
+    const keepFlags = () => { try { localStorage.setItem(NS + ':flags', JSON.stringify(flags)); } catch (e) {} };
     const picked = new Set();
     let hover = null, mouse = null, draft = '', colourAll = false, focusPart = null;
     const drafts = new Map();   // part name -> text typed for it
