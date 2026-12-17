@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feature Lab example: fish tank v2</title>
+<meta name="claude:search" content="A small animated fish tank with a Feature Lab side panel. Toggle new features, accept or flag them, add notes, and copy feedback. An example of feature flag review with sent-back highlighting.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}
+*{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:#06283d;color:#e8f4f8;font:14px/1.4 system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%}
+/* Feature Lab. Theme: taken from the host app (fish tank). */
+#flab-launcher,#flab-panel{
+  --accent:#5ccfe6;--accent-strong:#17708c;--panel:#082133f5;--surface:#123b52a6;--control:#06283dd9;
+  --field:#041a29a6;--line:#6fb4cf33;--text:#e8f4f8;--muted:#93b8c8;
+  /* State colours: fixed in every app */
+  --on:#0ea5e9;--on-line:#38bdf8;--ok:#14532d;--ok-line:#2dd4bf;--bad:#7f1d1d;--bad-line:#f87171;--sent:#a78bfa;
+  color:var(--text);line-height:normal;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+:where(#flab-panel,#flab-launcher) *{box-sizing:border-box;margin:0;padding:0}
+#flab-panel button,#flab-panel textarea,#flab-launcher{font-family:inherit;color:var(--text);cursor:pointer}
+#flab-launcher{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:var(--panel);border:1px solid var(--accent);font-size:11.5px;font-weight:600;box-shadow:0 10px 28px #0009}
+#flab-launcher .flab-kbd{padding:2px 6px;border:1px solid var(--line);border-radius:5px;color:var(--accent);font:10px ui-monospace,SFMono-Regular,Menlo,monospace}
+#flab-panel{position:fixed;top:16px;right:16px;z-index:10;width:min(372px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:14px 15px;background:var(--panel);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 52px #000c}
+#flab-panel[hidden]{display:none}
+#flab-panel>*{flex-shrink:0}
+.flab-header{display:flex;align-items:flex-start;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.flab-header>div{flex:1}
+.flab-title{font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+.flab-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
+#flab-panel .flab-close{padding:4px 8px;font-size:11px;border-radius:6px;background:var(--surface);border:1px solid var(--line)}
+.flab-badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;white-space:nowrap;background:var(--accent-strong);color:#fff;border:1px solid var(--accent)}
+.flab-badge.lab-badge--warn{background:#713f12;color:#fde68a;border-color:#f59e0b}
+.flab-bulk,.flab-footer{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.flab-footer{grid-template-columns:1fr 1.65fr;padding-top:4px}
+#flab-panel .flab-bulk button,#flab-panel .flab-footer button{padding:7px;font-size:11px;font-weight:700;border-radius:7px;background:var(--surface);border:1px solid var(--line)}
+#flab-panel .flab-footer #flab-copy{padding:8px;background:var(--accent-strong);border-color:var(--accent);color:#fff}
+#flab-panel button:disabled{opacity:.35;cursor:default}
+.flab-cards{display:flex;flex-direction:column;gap:8px}
+.flab-card{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 11px}
+.flab-card.is-disabled{opacity:.52}
+.flab-card.status-accepted{border-color:var(--ok-line)}
+.flab-card.status-fix{border-color:var(--bad-line)}
+.flab-card.is-sent{background:#2a1f52;box-shadow:0 0 0 2px var(--sent)}
+.flab-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.flab-card-name{font-size:12px;font-weight:700}
+.flab-ver-badge,.flab-tag{font-size:9.5px;font-weight:700;border-radius:99px;padding:1px 6px;white-space:nowrap;color:var(--accent);border:1px solid var(--line)}
+.flab-tag{display:inline-block;margin-bottom:5px;background:var(--sent);color:#16092e}
+.flab-tag[hidden]{display:none}
+.flab-card-desc,.flab-was{font-size:10.5px;color:var(--muted);line-height:1.35;margin-bottom:8px}
+.flab-was:empty{display:none}
+.flab-card-actions{display:grid;grid-template-columns:1.05fr 1fr 1.15fr;gap:5px;margin-bottom:7px}
+#flab-panel .flab-card-actions button{padding:5px 6px;font-size:10.5px;font-weight:600;border-radius:6px;background:var(--control);border:1px solid var(--line)}
+#flab-panel .flab-card-actions .flab-btn-on.active{background:var(--on);border-color:var(--on-line);color:#fff}
+#flab-panel .flab-card-actions .flab-btn-accept.active{background:var(--ok);border-color:var(--ok-line);color:#fff}
+#flab-panel .flab-card-actions .flab-btn-fix.active{background:var(--bad);border-color:var(--bad-line);color:#fff}
+#flab-panel textarea{display:block;width:100%;min-height:42px;resize:vertical;padding:6px 8px;font-size:11px;background:var(--field);border:1px solid var(--line);border-radius:6px;cursor:text}
+#flab-panel textarea[hidden]{display:none}
+.flab-status{font-size:10.5px;color:var(--ok-line);text-align:center;min-height:15px}
+:focus-visible{outline:2px solid var(--accent,#5ccfe6)}
+</style>
+</head>
+<body>
+<canvas id="tank" aria-label="Animated fish tank"></canvas>
+<button id="flab-launcher" type="button"><span class="flab-kbd">Shift+L</span><span>Feature Lab</span><span class="flab-badge" data-lab-badge></span></button>
+<aside id="flab-panel" hidden aria-label="Feature Lab">
+  <div class="flab-header">
+    <div><div class="flab-title">Feature Lab • v2</div><div class="flab-sub">Toggle features, add notes and copy feedback</div></div>
+    <span class="flab-badge" data-lab-badge></span>
+    <button id="flab-close" class="flab-close" type="button">Close</button>
+  </div>
+  <div class="flab-bulk"><button id="off" type="button">All OFF</button><button id="on" type="button">All ON</button></div>
+  <p class="flab-sub">Seaweed was accepted in v1, so it’s now part of the tank and no longer listed.</p>
+  <div id="cards" class="flab-cards"></div>
+  <div class="flab-footer"><button id="reset" type="button">Reset All</button><button id="flab-copy" type="button">Copy Feedback for Claude</button></div>
+  <div id="msg" class="flab-status" role="status"></div>
+  <textarea id="report" rows="8" hidden readonly></textarea>
+</aside>
+<script>
+const VERSION='v2', KEY='feature_lab_fishtank_'+VERSION;
+const flags={bubbles:true,jelly:true,rays:true};
+const feature=(id,key,title,description,returned)=>({id,title,version:returned?'v1':VERSION,description,returned,enabled:true,status:'pending',note:'',sent:null,onToggle:v=>flags[key]=v});
+const manifest=[
+  feature('rising-bubbles','bubbles','Rising bubbles','Now smaller and slower.',{version:'v1',note:'Bubbles are too big and too fast.'}),
+  feature('jellyfish','jelly','Jellyfish','A pulsing jellyfish drifts across the tank.'),
+  feature('light-rays','rays','Light rays','Soft beams fall from the surface.')
+];
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(manifest.map(f=>[f.id,{enabled:f.enabled,status:f.status,note:f.note,sent:f.sent}]))))}catch{}};
+const set=(f,v)=>{if(f.enabled!==v){f.enabled=v;f.onToggle(v)}};
+const label=f=>f.sent?(['enabled','status','note'].some(k=>f[k]!==f.sent[k])?'Changed since sent':'Sent to Claude · '+f.sent.version):f.returned&&f.status!=='accepted'?'Sent back in '+f.returned.version+' · recheck':'';
+
+function paint(f,card){
+  const text=label(f), tag=card.querySelector('.flab-tag');
+  tag.textContent=text; tag.hidden=!text;
+  card.className=`flab-card status-${f.status}${f.enabled?'':' is-disabled'}${text?' is-sent':''}`;
+}
+function badges(){
+  const on=manifest.filter(f=>f.enabled).length, n=manifest.length;
+  document.querySelectorAll('[data-lab-badge]').forEach(el=>{el.textContent=`${on} / ${n} ON`;el.classList.toggle('lab-badge--warn',on<n)});
+  $('on').disabled=on===n; $('off').disabled=on===0;
+}
+function render(){
+  $('cards').replaceChildren(...manifest.map(f=>{
+    const card=document.createElement('div');
+    card.innerHTML=`<span class="flab-tag"></span><div class="flab-card-top"><span class="flab-card-name">${f.title}</span><span class="flab-ver-badge">${f.version}</span></div><div class="flab-card-desc">${f.description}</div><div class="flab-was"></div><div class="flab-card-actions"><button type="button" class="flab-btn-on${f.enabled?' active':''}" aria-pressed="${f.enabled}">${f.enabled?'ON':'OFF'}</button><button type="button" class="flab-btn-accept${f.status==='accepted'?' active':''}" aria-pressed="${f.status==='accepted'}">Accept</button><button type="button" class="flab-btn-fix${f.status==='fix'?' active':''}" aria-pressed="${f.status==='fix'}">Flag / Fix</button></div><textarea rows="2" aria-label="Note for ${f.title}" placeholder="Optional review note for this feature..."></textarea>`;
+    if(f.returned)card.querySelector('.flab-was').textContent='You said: “'+f.returned.note+'”';
+    const note=card.querySelector('textarea');
+    note.value=f.note;
+    note.oninput=()=>{f.note=note.value;save();paint(f,card)};
+    const act=(sel,fn)=>card.querySelector(sel).onclick=()=>{fn();save();render()};
+    act('.flab-btn-on',()=>set(f,!f.enabled));
+    act('.flab-btn-accept',()=>f.status=f.status==='accepted'?'pending':'accepted');
+    act('.flab-btn-fix',()=>f.status=f.status==='fix'?'pending':'fix');
+    paint(f,card);
+    return card;
+  }));
+  badges();
+}
+function report(){
+  const line=f=>`- ${f.title} (id: ${f.id}, ${f.enabled?'ON':'OFF'})${f.note.trim()?': '+f.note.trim():''}`;
+  const group=(h,l)=>`\n## ${h}\n${l.map(line).join('\n')||'- none'}`;
+  return `Fish tank ${VERSION} feedback`+group('Needs Fix / Notes',manifest.filter(f=>f.status==='fix'||f.note.trim()))+group('Disabled Features',manifest.filter(f=>!f.enabled))+group('Accepted Features',manifest.filter(f=>f.status==='accepted'));
+}
+let timer;
+$('flab-copy').onclick=async()=>{
+  const text=report();
+  const sending=manifest.filter(f=>f.status==='fix'||f.note.trim()||!f.enabled)
+    .map(f=>[f,{version:VERSION,enabled:f.enabled,status:f.status,note:f.note}]);
+  clearTimeout(timer);
+  try{
+    await navigator.clipboard.writeText(text);
+    sending.forEach(([f,s])=>f.sent=s);
+    save();render();
+    $('report').hidden=true;
+    $('msg').textContent='Copied to clipboard!';
+    timer=setTimeout(()=>$('msg').textContent='',3000);
+  }catch{
+    $('report').hidden=false;$('report').value=text;$('report').select();
+    $('msg').textContent='Couldn’t copy automatically. Copy the text below.';
+  }
+};
+const all=v=>{manifest.forEach(f=>set(f,v));save();render()};
+$('on').onclick=()=>all(true);
+$('off').onclick=()=>all(false);
+$('reset').onclick=()=>{manifest.forEach(f=>{set(f,true);f.status='pending';f.note='';f.sent=null});save();render()};
+const toggle=()=>$('flab-panel').hidden=!$('flab-panel').hidden;
+$('flab-launcher').onclick=$('flab-close').onclick=toggle;
+addEventListener('keydown',e=>{if(e.shiftKey&&e.key.toLowerCase()==='l'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))toggle()});
+
+try{const s=JSON.parse(localStorage.getItem(KEY))||{};manifest.forEach(f=>{const x=s[f.id];if(!x)return;f.status=x.status;f.note=x.note;f.sent=x.sent;set(f,x.enabled)})}catch{}
+render();
+
+const c=$('tank'),g=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(ms){
+  const t=still?4:ms/1000,w=c.width=c.clientWidth,h=c.height=c.clientHeight;
+  const oval=(x,y,rx,ry,color)=>{g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill()};
+  if(flags.rays){g.fillStyle='#bfefff14';for(let i=0;i<5;i++){const x=w*i/5+Math.sin(t/3+i)*30;g.beginPath();g.moveTo(x,0);g.lineTo(x+50,0);g.lineTo(x+190,h);g.lineTo(x+40,h);g.fill()}}
+  g.strokeStyle='#2f9e6e';g.lineWidth=9;g.lineCap='round';
+  for(let i=0;i<9;i++){const x=w*(i+.5)/9;g.beginPath();g.moveTo(x,h);g.quadraticCurveTo(x+Math.sin(t+i)*30,h-60,x+Math.sin(t+i*2)*18,h-90-i%3*35);g.stroke()}
+  ['#ff9f43','#ffd166','#ff6b6b'].forEach((col,i)=>{const x=(t*(30+i*12)+i*260)%(w+80)-40,y=h*(.25+i*.22)+Math.sin(t+i)*12;oval(x,y,24,13,col);g.beginPath();g.moveTo(x-20,y);g.lineTo(x-38,y-12);g.lineTo(x-38,y+12);g.fill();oval(x+12,y-3,3,3,'#06283d')});
+  if(flags.jelly){const x=w*.35+Math.sin(t/4)*w*.2,y=h*.4+Math.sin(t)*25;oval(x,y,30+Math.sin(t*3)*4,22,'#f4a6e0cc');g.strokeStyle='#f4a6e0';g.lineWidth=2;for(let i=-2;i<3;i++){g.beginPath();g.moveTo(x+i*9,y+15);g.quadraticCurveTo(x+i*9+Math.sin(t*3+i)*10,y+40,x+i*9,y+65);g.stroke()}}
+  if(flags.bubbles)for(let i=0;i<20;i++)oval((i*137)%w,h-((t*22+i*53)%h),2+i%3,2+i%3,'#d8f6ff99');
+  if(!still)requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+if(still)setInterval(()=>draw(0),300);
+</script>
+</body>
+</html>

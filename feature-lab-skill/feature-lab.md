@@ -19,7 +19,7 @@ Every Feature Lab implementation must provide these capabilities out of the box:
 
 1. **Hotkey Toggle & Discrete Trigger**:
    - Bind a keyboard hotkey (default: `Shift+L`, or `F` when it does not conflict with camera focus; ignore keypresses when focus is inside an `<input>` or `<textarea>`).
-   - Include a subtle floating pill button in a corner (e.g., bottom-right) showing the hotkey hint (`[Shift+L] Feature Lab`) so the user can also open it with a click.
+   - Include a subtle floating pill button in a corner (e.g., bottom-right) showing the hotkey hint (a `Shift+L` key chip, `Feature Lab`, then the status badge) so the user can also open it with a click. Give the panel a **Close** button, since it may cover the pill.
    - Start with the panel **collapsed/hidden** by default so it does not clutter the initial viewport, while **all newly added features start enabled (`true`)**.
 
 2. **Version Delta Registry**:
@@ -64,7 +64,7 @@ Every Feature Lab implementation must provide these capabilities out of the box:
 
 7. **Live Status Badge**:
    - Show a badge in the panel header in the form `N / M ON` (e.g., `7 / 9 ON`), where `N` is the number of enabled features and `M` is the total in the manifest.
-   - Mirror the badge on the floating pill (e.g., `[Shift+L] Feature Lab · 7 / 9 ON`) so the state is visible while the panel is collapsed.
+   - Mirror the badge on the floating pill (e.g., `[Shift+L] Feature Lab (7 / 9 ON)`, with the count in its own badge) so the state is visible while the panel is collapsed.
    - Update the badge immediately on every individual toggle, bulk action, Reset All, and state restore from `localStorage`.
    - Visually distinguish states: a neutral/accent style when all are ON, and a warning style when any feature is OFF, so the user notices they are not viewing the full build.
 
@@ -75,6 +75,51 @@ Every Feature Lab implementation must provide these capabilities out of the box:
    - Clean up after graduation: drop the feature's stale entry from `localStorage` (and ignore or prune unknown ids when restoring saved state), so removed ids never resurface or break the badge count. The `N / M ON` badge and bulk buttons update automatically because `M` is derived from the manifest.
    - When the next version ships, its manifest contains only the features added since the previous version plus any still-unverified ones carried over. Bump `FEATURE_LAB_VERSION` so the new version starts with a fresh storage key.
    - If the manifest becomes empty, remove the floating pill and panel entirely rather than showing an empty lab. Keep this runtime check in every build.
+
+## Visual Style
+
+The layout and sizes are the same in every app. Only the theme colors change.
+
+### Sizes
+
+| Element | Text | Padding / size | Radius |
+|---|---|---|---|
+| Floating pill (16px from corner) | 11.5px / 600 | `8px 13px`, gap 7px | 999px |
+| Key chip in pill | 10px monospace | `2px 6px` | 5px |
+| Panel (16px from top and right) | | width 372px, `14px 15px`, gap 9px | 14px |
+| Title | 13px / 800, uppercase, `.05em`, accent | | |
+| Subtitle | 10.5px, muted | 2px top margin | |
+| Close | 11px | `4px 8px` | 6px |
+| Status badge | 10px / 800 | `2px 7px` | 99px |
+| All OFF / All ON | 11px / 700 | `7px`, two equal columns, gap 6px | 7px |
+| Search (if present) | 11px | `6px 9px` | 7px |
+| Filter buttons (if present) | 10px / 600 | `4px 5px`, gap 4px | 6px |
+| Card (8px apart) | | `10px 11px` | 9px |
+| Card name | 12px / 700 | | |
+| Version badge | 9.5px / 700 | `1px 6px` | 99px |
+| Description | 10.5px, line-height 1.35, muted | 8px bottom margin | |
+| ON / Accept / Flag / Fix | 10.5px / 600 | `5px 6px`, columns `1.05fr 1fr 1.15fr`, gap 5px | 6px |
+| Note textarea | 11px | `6px 8px`, min-height 42px | 6px |
+| Reset All / Copy | 11px / 700 (Reset 600) | columns `1fr 1.65fr`, Copy `8px` | 7px |
+| Copy confirmation | 10.5px | min-height 15px | |
+
+Font: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif`. Prefix classes and ids with `flab-` and reset margin, padding and line-height inside the lab, so host styles cannot change these sizes. A disabled feature's card has opacity 0.52.
+
+### State colors (fixed in every app)
+
+| State | Fill | Border |
+|---|---|---|
+| ON button active (blue) | `#0ea5e9` | `#38bdf8` |
+| Accept active (green) | `#14532d` | `#2dd4bf` |
+| Flag / Fix active (red) | `#7f1d1d` | `#f87171` |
+| Sent marker (violet) | `#2a1f52` card | `#a78bfa` |
+| Badge warning (amber) | `#713f12`, text `#fde68a` | `#f59e0b` |
+
+Active buttons use white text. Inactive buttons use the theme's control color. Accepted and flagged cards take the green or red border.
+
+### Theme colors (match the host app)
+
+Panel, card, control and field surfaces, lines, text, title, pill border, neutral badge, focus ring and the Copy button come from the app the lab is embedded in. Define them as variables (`--accent`, `--accent-strong`, `--panel`, `--surface`, `--control`, `--field`, `--line`, `--text`, `--muted`) and fill them from the app's own palette. If the app has no clear palette, use dark slate with a sky accent: panel `rgba(15,21,31,.96)`, card `rgba(30,39,54,.65)`, line `rgba(148,163,184,.18)`, text `#f1f5f9`, muted `#94a3b8`, accent `#38bdf8`.
 
 ## Implementation Blueprint
 
@@ -167,7 +212,7 @@ function sentLabel(f) {
 markSent(featureManifest.filter(needsSending));
 ```
 
-In the card renderer, add a `lab-card--sent` class and the badge when `sentLabel(f)` is not empty. Re-render the badge when a note changes, without losing textarea focus.
+In the card renderer, add a `is-sent` class and the badge when `sentLabel(f)` is not empty. Re-render the badge when a note changes, without losing textarea focus.
 
 ### 4. Graduation Lifecycle
 
