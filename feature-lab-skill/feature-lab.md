@@ -19,7 +19,9 @@ Every Feature Lab implementation must provide these capabilities out of the box:
 
 1. **Hotkey Toggle & Discrete Trigger**:
    - Bind a keyboard hotkey (default: `Shift+L`, or `F` when it does not conflict with camera focus; ignore keypresses when focus is inside an `<input>` or `<textarea>`).
-   - Include a subtle floating pill button in a corner (e.g., bottom-right) showing the hotkey hint (a `Shift+L` key chip, `Feature Lab`, then the status badge) so the user can also open it with a click. Give the panel a **Close** button, since it may cover the pill.
+   - Include a subtle floating pill button in a corner (e.g., bottom-right) showing the hotkey hint (a `Shift+L` key chip, `Feature Lab`, then the status badge) so the user can also open it with a click. Give the panel a **Close** button, and hide the pill while the panel is open.
+   - **Dock the panel, never overlay it.** It is a sibling of the app in a flex layout, so opening it shrinks the app's view and closing it gives the space back. On screens 700px wide or less, dock it below the app (55% of the height). Canvas and WebGL apps must resize their renderer and camera from the container's size when the panel opens or closes (e.g. with a `ResizeObserver`), not from `window.innerWidth`.
+   - **The panel has its own vertical scroll bar.** Give it a fixed full height, `min-height: 0` and `overflow-y: auto`, keep its children from shrinking (`flex-shrink: 0`), and leave the scroll bar visible (never `scrollbar-width: none`). Set `color-scheme: dark` on dark themes so the bar matches. The app itself must not scroll when the panel does.
    - Start with the panel **collapsed/hidden** by default so it does not clutter the initial viewport, while **all newly added features start enabled (`true`)**.
 
 2. **Version Delta Registry**:
@@ -86,7 +88,7 @@ The layout and sizes are the same in every app. Only the theme colors change.
 |---|---|---|---|
 | Floating pill (16px from corner) | 11.5px / 600 | `8px 13px`, gap 7px | 999px |
 | Key chip in pill | 10px monospace | `2px 6px` | 5px |
-| Panel (16px from top and right) | | width 372px, `14px 15px`, gap 9px | 14px |
+| Panel (docked right, full height, scrolls) | | width 372px, `14px 15px`, gap 9px | 0, 1px line on the inner edge |
 | Title | 13px / 800, uppercase, `.05em`, accent | | |
 | Subtitle | 10.5px, muted | 2px top margin | |
 | Close | 11px | `4px 8px` | 6px |
